@@ -1,4 +1,5 @@
-name: build-02a-new
+
+name: build-02a
 
 # ------------- NOTE
 # please setup some secrets before running this workflow:
@@ -25,7 +26,7 @@ env:
   LATEST_TAG: latest
   GHCR_IMAGE: ghcr.io/rustdesk/rustdesk-server-s6
   GHCR_IMAGE_CLASSIC: ghcr.io/rustdesk/rustdesk-server
-  
+
 jobs:
 
   # binary build
@@ -44,7 +45,7 @@ jobs:
           #- { name: "amd64fb",    target: "x86_64-unknown-freebsd" }
 
     steps:
-      
+
       - name: Checkout
         uses: actions/checkout@v4
         with:
@@ -65,7 +66,7 @@ jobs:
         with:
           command: build
           args: --release --all-features --target=${{ matrix.job.target }}
-          use-cross: true  
+          use-cross: true
         env:
           OPENSSL_VENDORED: "1"
 
@@ -87,7 +88,7 @@ jobs:
     runs-on: windows-2022
 
     steps:
-      
+
       - name: Checkout
         uses: actions/checkout@v4
         with:
@@ -103,12 +104,11 @@ jobs:
           profile: minimal
           target: x86_64-pc-windows-msvc
 
+      # Windows wird nativ mit Cargo gebaut, nicht mit cross.
       - name: Build
-        uses: actions-rs/cargo@v1
-        with:
-          command: build
-          args: --release --all-features --target=x86_64-pc-windows-msvc
-          use-cross: true
+        run: cargo build --release --all-features --target x86_64-pc-windows-msvc
+        env:
+          OPENSSL_VENDORED: "1"
 
       - name: Install NSIS
         run: |
@@ -152,7 +152,7 @@ jobs:
           mv ..\target\x86_64-pc-windows-msvc\release\*.exe SignOutput\
         working-directory: ./ui
 
-      - name: Sign UI setup file 
+      - name: Sign UI setup file
         uses: GermanBluefox/code-sign-action@v7
         if: false
         with:
@@ -177,7 +177,7 @@ jobs:
   release:
 
     name: Github release
-    needs: 
+    needs:
       - build
       - build-win
     runs-on: ubuntu-24.04
@@ -191,7 +191,7 @@ jobs:
           - { os: "linux", name: "i386", suffix: "" }
           #- { os: "linux", name: "amd64fb", suffix: "" }
           - { os: "windows", name: "x86_64", suffix: "-unsigned" }
-          
+
     steps:
 
       - name: Download binaries (${{ matrix.job.os }} - ${{ matrix.job.name }})
@@ -214,7 +214,7 @@ jobs:
         with:
           draft: true
           files: ${{ matrix.job.name }}/rustdesk-server-${{ matrix.job.os }}-${{ matrix.job.name }}${{ matrix.job.suffix }}.zip
-            
+
   deb-package:
 
     name: debian package - ${{ matrix.job.name }}
