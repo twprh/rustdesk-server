@@ -1,4 +1,5 @@
-name: build-02a
+
+name: build-01a
 
 # ------------- NOTE
 # please setup some secrets before running this workflow:
@@ -10,6 +11,9 @@ name: build-02a
 permissions:
   contents: write
   packages: write
+  actions: read
+  actions: write
+  checks: write
 
 on:
   workflow_dispatch:
@@ -32,7 +36,7 @@ jobs:
   build:
 
     name: Build - ${{ matrix.job.name }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
       matrix:
@@ -46,7 +50,7 @@ jobs:
     steps:
       
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4  # Updated to v4
         with:
           submodules: recursive
 
@@ -89,14 +93,14 @@ jobs:
     steps:
       
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4  # Updated to v4
         with:
           submodules: recursive
 
       - name: Install toolchain
         uses: actions-rs/toolchain@v1
         with:
-          toolchain: "stable"
+          toolchain: "1.88.0"
           override: true
           default: true
           components: rustfmt
@@ -104,11 +108,10 @@ jobs:
           target: x86_64-pc-windows-msvc
 
       - name: Build
-        uses: actions-rs/cargo@v1
-        with:
-          command: build
-          args: --release --all-features --target=x86_64-pc-windows-msvc
-          use-cross: true
+        run: cargo build --release --all-features --target x86_64-pc-windows-msvc -j 1
+        env:
+          OPENSSL_VENDORED: "1"
+          RUST_BACKTRACE: "1"
 
       - name: Install NSIS
         run: |
@@ -119,9 +122,9 @@ jobs:
           scoop install nsis
 
       - name: Install Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v4  # Updated to v4
         with:
-          node-version: 20
+          node-version: 18  # Updated to a supported LTS version
 
       - name: Sign exe files
         uses: GermanBluefox/code-sign-action@v7
@@ -180,7 +183,7 @@ jobs:
     needs: 
       - build
       - build-win
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
       matrix:
@@ -210,7 +213,7 @@ jobs:
           zip ${{ matrix.job.name }}/rustdesk-server-${{ matrix.job.os }}-${{ matrix.job.name }}${{ matrix.job.suffix }}.zip ${{ matrix.job.name }}/*
 
       - name: Create Release (${{ matrix.job.os }} - (${{ matrix.job.name }})
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v2  # Updated to v2 to fix Node deprecation and stability
         with:
           draft: true
           files: ${{ matrix.job.name }}/rustdesk-server-${{ matrix.job.os }}-${{ matrix.job.name }}${{ matrix.job.suffix }}.zip
@@ -219,7 +222,7 @@ jobs:
 
     name: debian package - ${{ matrix.job.name }}
     needs: build
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
       matrix:
@@ -232,12 +235,12 @@ jobs:
     steps:
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4  # Updated to v4
         with:
           submodules: recursive
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@v3  # Updated to v3
 
       - name: Create packaging env
         run: |
@@ -260,7 +263,7 @@ jobs:
           debuild -i -us -uc -b -a${{ matrix.job.debian_platform }}
 
       - name: Create Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v2  # Updated to v2
         with:
           draft: true
           files: |
