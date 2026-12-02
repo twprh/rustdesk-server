@@ -1,5 +1,5 @@
 
-name: build-01a
+name: build-02a
 
 # ------------- NOTE
 # please setup some secrets before running this workflow:
@@ -11,7 +11,6 @@ name: build-01a
 permissions:
   contents: write
   packages: write
-  actions: read
   actions: write
   checks: write
 
