@@ -1,4 +1,4 @@
-```yaml
+
 name: build-261202-00
 
 # ------------- NOTE
@@ -267,4 +267,4 @@ jobs:
             debian-build/rustdesk-server-hbbr_*_${{ matrix.job.debian_platform }}.deb
             debian-build/rustdesk-server-hbbs_*_${{ matrix.job.debian_platform }}.deb
             debian-build/rustdesk-server-utils_*_${{ matrix.job.debian_platform }}.deb
-```
+
