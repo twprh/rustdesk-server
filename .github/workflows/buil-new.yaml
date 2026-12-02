@@ -105,10 +105,12 @@ jobs:
           target: x86_64-pc-windows-msvc
 
       # Windows wird nativ mit Cargo gebaut, nicht mit cross.
+      # -j 1 reduziert parallele Kompilierung zur Fehlersuche.
       - name: Build
-        run: cargo build --release --all-features --target x86_64-pc-windows-msvc
+        run: cargo build --release --all-features --target x86_64-pc-windows-msvc -j 1
         env:
           OPENSSL_VENDORED: "1"
+          RUST_BACKTRACE: "1"
 
       - name: Install NSIS
         run: |
