@@ -104,6 +104,22 @@ jobs:
           profile: minimal
           target: x86_64-pc-windows-msvc
 
+      # Diagnose PATH and Rust environment before compiling.
+      - name: Diagnose Windows Rust environment
+        shell: pwsh
+        run: |
+          Write-Host "========== Windows Rust environment =========="
+          Write-Host "PATH length: $($env:PATH.Length)"
+          Write-Host "PATH entries: $(($env:PATH -split ';').Count)"
+          Write-Host "CARGO_HOME: $env:CARGO_HOME"
+          Write-Host "RUSTUP_HOME: $env:RUSTUP_HOME"
+          Write-Host "TEMP: $env:TEMP"
+          Write-Host "TMP: $env:TMP"
+          Write-Host "========== Rust compiler =========="
+          rustc --version --verbose
+          Write-Host "========== Cargo =========="
+          cargo --version
+
       # Windows wird nativ mit Cargo gebaut, nicht mit cross.
       # -j 1 reduziert parallele Kompilierung zur Fehlersuche.
       - name: Build
@@ -269,3 +285,4 @@ jobs:
             debian-build/rustdesk-server-hbbr_*_${{ matrix.job.debian_platform }}.deb
             debian-build/rustdesk-server-hbbs_*_${{ matrix.job.debian_platform }}.deb
             debian-build/rustdesk-server-utils_*_${{ matrix.job.debian_platform }}.deb
+
