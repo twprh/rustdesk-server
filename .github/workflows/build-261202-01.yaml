@@ -1,5 +1,5 @@
 
-name: build-261202-00
+name: build-261202-01
 
 # ------------- NOTE
 # please setup some secrets before running this workflow:
@@ -29,7 +29,9 @@ env:
 
 jobs:
 
-  # binary build
+  # --------------------------------------------------
+  # Linux binary builds
+  # --------------------------------------------------
   build:
 
     name: Build - ${{ matrix.job.name }}
@@ -42,7 +44,7 @@ jobs:
           - { name: "arm64v8", target: "aarch64-unknown-linux-musl" }
           - { name: "armv7",   target: "armv7-unknown-linux-musleabihf" }
           - { name: "i386",    target: "i686-unknown-linux-musl" }
-          #- { name: "amd64fb",    target: "x86_64-unknown-freebsd" }
+          #- { name: "amd64fb", target: "x86_64-unknown-freebsd" }
 
     steps:
 
@@ -83,6 +85,10 @@ jobs:
             target/${{ matrix.job.target }}/release/rustdesk-utils
           if-no-files-found: error
 
+
+  # --------------------------------------------------
+  # Windows binary build
+  # --------------------------------------------------
   build-win:
     name: Build - windows
     runs-on: windows-2022
@@ -173,48 +179,10 @@ jobs:
             ui\SignOutput\RustDeskServer.Setup.exe
           if-no-files-found: error
 
-  # github (draft) release with all binaries
-  release:
 
-    name: Github release
-    needs:
-      - build
-      - build-win
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        job:
-          - { os: "linux", name: "amd64", suffix: "" }
-          - { os: "linux", name: "arm64v8", suffix: "" }
-          - { os: "linux", name: "armv7", suffix: "" }
-          - { os: "linux", name: "i386", suffix: "" }
-          #- { os: "linux", name: "amd64fb", suffix: "" }
-          - { os: "windows", name: "x86_64", suffix: "-unsigned" }
-
-    steps:
-
-      - name: Download binaries (${{ matrix.job.os }} - ${{ matrix.job.name }})
-        uses: actions/download-artifact@v4
-        with:
-          name: binaries-${{ matrix.job.os }}-${{ matrix.job.name }}
-          path: ${{ matrix.job.name }}
-
-      - name: Exec chmod
-        run: chmod -v a+x ${{ matrix.job.name }}/*
-
-      - name: Pack files (${{ matrix.job.os }} - ${{ matrix.job.name }})
-        run: |
-          sudo apt update
-          DEBIAN_FRONTEND=noninteractive sudo apt install -y zip
-          zip ${{ matrix.job.name }}/rustdesk-server-${{ matrix.job.os }}-${{ matrix.job.name }}${{ matrix.job.suffix }}.zip ${{ matrix.job.name }}/*
-
-      - name: Create Release (${{ matrix.job.os }} - (${{ matrix.job.name }})
-        uses: softprops/action-gh-release@v2
-        with:
-          draft: true
-          files: ${{ matrix.job.name }}/rustdesk-server-${{ matrix.job.os }}-${{ matrix.job.name }}${{ matrix.job.suffix }}.zip
-
+  # --------------------------------------------------
+  # Debian package builds
+  # --------------------------------------------------
   deb-package:
 
     name: debian package - ${{ matrix.job.name }}
@@ -225,9 +193,9 @@ jobs:
       matrix:
         job:
           - { name: "amd64",   debian_platform: "amd64",   crossbuild_package: "" }
-          - { name: "arm64v8", debian_platform: "arm64",   crossbuild_package: "crossbuild-essential-arm64" }
-          - { name: "armv7",   debian_platform: "armhf",   crossbuild_package: "crossbuild-essential-armhf" }
-          - { name: "i386",    debian_platform: "i386",    crossbuild_package: "crossbuild-essential-i386" }
+          - { name: "arm64v8", debian_platform: "arm64",  crossbuild_package: "crossbuild-essential-arm64" }
+          - { name: "armv7",   debian_platform: "armhf",  crossbuild_package: "crossbuild-essential-armhf" }
+          - { name: "i386",    debian_platform: "i386",   crossbuild_package: "crossbuild-essential-i386" }
 
     steps:
 
@@ -259,12 +227,117 @@ jobs:
           cd debian-build/${{ matrix.job.name }}/
           debuild -i -us -uc -b -a${{ matrix.job.debian_platform }}
 
-      - name: Create Release
+      # Upload packages for the central release job
+      - name: Publish Debian Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages-debian-${{ matrix.job.name }}
+          path: debian-build/*.deb
+          if-no-files-found: error
+
+
+  # --------------------------------------------------
+  # One single GitHub draft release with ALL files
+  # --------------------------------------------------
+  release:
+
+    name: Github release
+    needs:
+      - build
+      - build-win
+      - deb-package
+
+    runs-on: ubuntu-24.04
+
+    steps:
+
+      - name: Download Linux amd64
+        uses: actions/download-artifact@v4
+        with:
+          name: binaries-linux-amd64
+          path: release-files/linux-amd64
+
+      - name: Download Linux arm64v8
+        uses: actions/download-artifact@v4
+        with:
+          name: binaries-linux-arm64v8
+          path: release-files/linux-arm64v8
+
+      - name: Download Linux armv7
+        uses: actions/download-artifact@v4
+        with:
+          name: binaries-linux-armv7
+          path: release-files/linux-armv7
+
+      - name: Download Linux i386
+        uses: actions/download-artifact@v4
+        with:
+          name: binaries-linux-i386
+          path: release-files/linux-i386
+
+      - name: Download Windows x86_64
+        uses: actions/download-artifact@v4
+        with:
+          name: binaries-windows-x86_64
+          path: release-files/windows-x86_64
+
+      - name: Download Debian amd64
+        uses: actions/download-artifact@v4
+        with:
+          name: packages-debian-amd64
+          path: release-files/debian-amd64
+
+      - name: Download Debian arm64v8
+        uses: actions/download-artifact@v4
+        with:
+          name: packages-debian-arm64v8
+          path: release-files/debian-arm64v8
+
+      - name: Download Debian armv7
+        uses: actions/download-artifact@v4
+        with:
+          name: packages-debian-armv7
+          path: release-files/debian-armv7
+
+      - name: Download Debian i386
+        uses: actions/download-artifact@v4
+        with:
+          name: packages-debian-i386
+          path: release-files/debian-i386
+
+      - name: Prepare release files
+        run: |
+          sudo apt update
+          DEBIAN_FRONTEND=noninteractive sudo apt install -y zip
+
+          chmod -v a+x release-files/linux-amd64/*
+          chmod -v a+x release-files/linux-arm64v8/*
+          chmod -v a+x release-files/linux-armv7/*
+          chmod -v a+x release-files/linux-i386/*
+
+          cd release-files/linux-amd64
+          zip -j ../../rustdesk-server-linux-amd64.zip *
+          cd ../linux-arm64v8
+          zip -j ../../rustdesk-server-linux-arm64v8.zip *
+          cd ../linux-armv7
+          zip -j ../../rustdesk-server-linux-armv7.zip *
+          cd ../linux-i386
+          zip -j ../../rustdesk-server-linux-i386.zip *
+          cd ../windows-x86_64
+          zip -j ../../rustdesk-server-windows-x86_64-unsigned.zip *
+          cd ../..
+
+          mkdir -p release-assets
+          mv rustdesk-server-*.zip release-assets/
+          find release-files -type f -name '*.deb' -exec cp {} release-assets/ \;
+
+          echo "Release assets:"
+          ls -lh release-assets/
+
+      # This is the ONLY release creation step.
+      - name: Create single Draft Release
         uses: softprops/action-gh-release@v2
         with:
           draft: true
           files: |
-            debian-build/rustdesk-server-hbbr_*_${{ matrix.job.debian_platform }}.deb
-            debian-build/rustdesk-server-hbbs_*_${{ matrix.job.debian_platform }}.deb
-            debian-build/rustdesk-server-utils_*_${{ matrix.job.debian_platform }}.deb
-
+            release-assets/*
